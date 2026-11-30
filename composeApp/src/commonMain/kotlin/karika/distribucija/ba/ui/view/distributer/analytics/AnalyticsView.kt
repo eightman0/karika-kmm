@@ -212,34 +212,32 @@ fun AnalyticsValueCard(
         if (caption != null) {
             KarikaText(text = caption, color = KarikaUiColors.Muted, textSize = 11.sp, fontWeight = FontWeight.W400)
         }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            KarikaText(
-                modifier = Modifier.weight(1f),
-                text = label,
-                color = KarikaUiColors.Ink,
-                textSize = 13.sp,
-                fontWeight = FontWeight.W500,
-                lineHeight = 16.sp
-            )
-            if (showDelta) {
+        KarikaText(
+            modifier = Modifier.fillMaxWidth(),
+            text = label,
+            color = KarikaUiColors.Ink,
+            textSize = 13.sp,
+            fontWeight = FontWeight.W500,
+            lineHeight = 16.sp
+        )
+        if (showDelta) {
+            val deltaText = formatDelta(delta)
+            val deltaColor = when {
+                deltaText.startsWith("+") -> KarikaUiColors.Green
+                deltaText.startsWith("−") -> KarikaUiColors.Red
+                else -> KarikaUiColors.Muted
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                KarikaText(text = deltaText, color = deltaColor, textSize = 12.sp, fontWeight = FontWeight.W600, maxLines = 1)
                 XSpacer8()
-                val deltaText = formatDelta(delta)
-                val deltaColor = when {
-                    deltaText.startsWith("+") -> KarikaUiColors.Green
-                    deltaText.startsWith("−") -> KarikaUiColors.Red
-                    else -> KarikaUiColors.Muted
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    KarikaText(text = deltaText, color = deltaColor, textSize = 12.sp, fontWeight = FontWeight.W600, maxLines = 1)
-                    KarikaText(
-                        text = deltaSuffix,
-                        color = KarikaUiColors.Subtle,
-                        textSize = 10.sp,
-                        fontWeight = FontWeight.W400,
-                        textAlign = TextAlign.End,
-                        lineHeight = 12.sp
-                    )
-                }
+                KarikaText(
+                    modifier = Modifier.weight(1f),
+                    text = deltaSuffix,
+                    color = KarikaUiColors.Subtle,
+                    textSize = 10.sp,
+                    fontWeight = FontWeight.W400,
+                    lineHeight = 12.sp
+                )
             }
         }
         if (note != null) {

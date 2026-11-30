@@ -20,6 +20,8 @@ open class SessionHandler : KoinComponent {
 
     fun saveJWT(jwt: String, loginDto: LoginDto, rememberMe: Boolean) {
         persistenceManager.save("JWT_TOKEN", jwt)
+        // user_type must always match the saved JWT, regardless of "remember me"
+        persistenceManager.save("user_type", loginDto.userType.name)
         if (rememberMe) {
             rememberLogin(loginDto)
         }
@@ -37,7 +39,6 @@ open class SessionHandler : KoinComponent {
             "user_password".plus(userType.name),
             loginDto.password
         )
-        persistenceManager.save("user_type", loginDto.userType.name)
     }
 
     fun getUserUsername(userType: KarikaType): String {
