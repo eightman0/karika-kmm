@@ -1,28 +1,31 @@
 package karika.distribucija.ba.ui.view.distributer.products.details
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FabPosition
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -43,49 +47,57 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import karika.distribucija.ba.ui.components.HorizontalSecondaryButtons
-import karika.distribucija.ba.ui.components.IconTextItem
+import karika.distribucija.ba.domain.model.MediaGallery
+import karika.distribucija.ba.ui.components.KBackHeader
+import karika.distribucija.ba.ui.components.KBottomPanel
+import karika.distribucija.ba.ui.components.KCard
+import karika.distribucija.ba.ui.components.KDivider
+import karika.distribucija.ba.ui.components.KFieldLabel
+import karika.distribucija.ba.ui.components.KIcon
+import karika.distribucija.ba.ui.components.KPrimaryButton
+import karika.distribucija.ba.ui.components.KSecondaryButton
+import karika.distribucija.ba.ui.components.KTextField
+import karika.distribucija.ba.ui.components.KTonalButton
+import karika.distribucija.ba.ui.components.KToggle
 import karika.distribucija.ba.ui.components.KarikaColors
 import karika.distribucija.ba.ui.components.KarikaDatePicker
 import karika.distribucija.ba.ui.components.KarikaImage
-import karika.distribucija.ba.ui.components.KarikaSwitch1
 import karika.distribucija.ba.ui.components.KarikaText
-import karika.distribucija.ba.ui.components.KarikaTextField1
-import karika.distribucija.ba.ui.components.SecondaryButtonFilled
-import karika.distribucija.ba.ui.components.YSpacer8
+import karika.distribucija.ba.ui.components.KarikaUiColors
 import karika.distribucija.ba.ui.components.asState
 import karika.distribucija.ba.ui.components.hideKeyboard
 import karika.distribucija.ba.ui.components.negate
-import karika.distribucija.ba.ui.components.onClick
-import karika.distribucija.ba.ui.components.rounded
+import karika.distribucija.ba.ui.view.distributer.VendorAccent
+import karika.distribucija.ba.ui.view.distributer.VendorAccentSoft
 import karika.distribucija.ba.ui.view.distributer.orders.toDate1
 import karika.distribucija.ba.ui.view.distributer.products.components.ChooseCategoryModal
 import karika.distribucija.ba.ui.view.distributer.products.components.FillWithAIModal
+import karika.distribucija.ba.ui.view.distributer.products.components.RichTextField
 import karika.distribucija.ba.ui.view.distributer.products.components.TakeDataFromAISheet
 import karika.distribucija.ba.util.KarikaConstants
 import karikav2.composeapp.generated.resources.Res
-import karikav2.composeapp.generated.resources.ic_ai
-import karikav2.composeapp.generated.resources.ic_arrow_back
-import karikav2.composeapp.generated.resources.ic_arrow_down
-import karikav2.composeapp.generated.resources.ic_calendar
-import karikav2.composeapp.generated.resources.ic_photo
-import karikav2.composeapp.generated.resources.ic_tertiary
+import karikav2.composeapp.generated.resources.ic_k_calendar
+import karikav2.composeapp.generated.resources.ic_k_chevron_down
+import karikav2.composeapp.generated.resources.ic_k_close
+import karikav2.composeapp.generated.resources.ic_k_image
+import karikav2.composeapp.generated.resources.ic_k_plus
+import karikav2.composeapp.generated.resources.ic_k_star
+import karikav2.composeapp.generated.resources.ic_k_trash
 import org.jetbrains.compose.resources.vectorResource
 
 @Composable
 fun ProductDetailsView(component: ProductDetailsComponent) {
     val focusManager = LocalFocusManager.current
+    val product by component.product.collectAsState()
+    val name = component.name.asState()
+    val showAIModal = remember { mutableStateOf(false) }
+    val isNew = product.productId == null
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
-            override fun onPreScroll(
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 focusManager.clearFocus()
                 return Offset.Zero
             }
@@ -94,66 +106,58 @@ fun ProductDetailsView(component: ProductDetailsComponent) {
 
     Column(
         modifier = Modifier
-            .background(color = KarikaColors.Gray20)
+            .background(color = KarikaUiColors.Page)
             .fillMaxSize()
-            .nestedScroll(nestedScrollConnection)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
+        KBackHeader(
+            title = if (isNew) "Novi artikal" else product.name.orEmpty().ifBlank { "Artikal" },
+            overline = "Artikli",
+            onBack = { component.dashBack() },
+            actions = {
+                if (isNew) {
+                    KTonalButton(
+                        text = "AI",
+                        icon = vectorResource(Res.drawable.ic_k_star),
+                        background = VendorAccentSoft,
+                        color = VendorAccent,
+                        height = 38.dp,
+                        onClick = { showAIModal.negate() }
+                    )
+                }
+            }
+        )
         Column(
             modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .nestedScroll(nestedScrollConnection)
                 .hideKeyboard()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Title(component)
-            NameBox(component)
-            PriceBox(component)
-            MinQtyBox(component)
-            CategoriesBox(component)
-            SwitchBox(component)
-            DescBox(component)
-            Images(component)
+            BasicSection(component)
+            PriceSection(component)
+            StockSection(component)
+            CategoriesSection(component)
+            DescriptionSection(component)
+            ImagesSection(component)
+            SettingsSection(component)
         }
-        ButtonsBox(component)
-    }
-}
-
-@Composable
-private fun Title(component: ProductDetailsComponent) {
-    val product by component.product.collectAsState()
-    val showAIModal = mutableStateOf(false).asState()
-    val name = component.name.asState()
-
-    IconTextItem(
-        modifier = Modifier
-            .onClick {
-                component.dashBack()
-            },
-        icon = vectorResource(Res.drawable.ic_arrow_back),
-        iconColor = KarikaColors.Gray2,
-        textColor = KarikaColors.Gray2,
-        text = "Nazad na upravljanje artiklima",
-        fontWeight = FontWeight.W400,
-        textSize = 14.sp,
-        iconPosition = FabPosition.Start
-    )
-
-    if (product.name.isNullOrEmpty()) {
-        KarikaText(
-            modifier = Modifier,
-            text = "Dodavanje novog artikla",
-            color = KarikaColors.Gray2,
-            textSize = 18.sp,
-            fontWeight = FontWeight.W700
-        )
-        SecondaryButtonFilled(
-            modifier = Modifier,
-            title = "Popuni sa AI",
-            iconPosition = FabPosition.Start,
-            icon = Res.drawable.ic_ai
-        ) {
-            showAIModal.negate()
+        KBottomPanel {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KSecondaryButton(
+                    modifier = Modifier.weight(1f),
+                    text = "Nazad",
+                    onClick = { component.dashBack() }
+                )
+                KPrimaryButton(
+                    modifier = Modifier.weight(1.6f),
+                    text = "Spasi artikal",
+                    background = VendorAccent,
+                    onClick = { component.save() }
+                )
+            }
         }
     }
 
@@ -165,300 +169,246 @@ private fun Title(component: ProductDetailsComponent) {
                 name.value = it
                 component.fillWithAi()
             },
-            onCancel = {
-                showAIModal.negate()
-            }
+            onCancel = { showAIModal.negate() }
         )
     }
-
     TakeDataFromAISheet(component)
 }
 
+/** White card with a title, holding the fields of one part of the product. */
 @Composable
-private fun Images(component: ProductDetailsComponent) {
-    val product by component.product.collectAsState()
-
-    Column {
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KarikaText(
-            modifier = Modifier,
-            text = "Slika proizvoda",
-            color = KarikaColors.Gray4,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            text = title,
+            color = KarikaUiColors.Ink,
             textSize = 16.sp,
-            fontWeight = FontWeight.W400
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.W700
         )
-        YSpacer8()
-        LazyRow(
-            modifier = Modifier
-                .height(120.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .onClick {
-                            component.pickImage()
-                        }
-                        .dashedBorder(color = KarikaColors.Blue2, cornerRadius = 3.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        modifier = Modifier,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            modifier = Modifier
-                                .padding(vertical = 16.dp),
-                            imageVector = vectorResource(Res.drawable.ic_photo),
-                            contentDescription = "",
-                            tint = KarikaColors.Gray2
-                        )
-                        KarikaText(
-                            modifier = Modifier
-                                .padding(bottom = 8.dp),
-                            text = "Dodaj sliku",
-                            color = KarikaColors.Gray2,
-                            textSize = 14.sp,
-                            fontWeight = FontWeight.W400
-                        )
-                    }
-                }
-            }
-            items(items = product.mediaGallery) {
-                KarikaImage(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .onClick {
-                            component.showImagePreview(it.image().toString())
-                        }
-                        .fillMaxSize(),
-                    model = it.image()
-                )
-            }
+        KCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                content = content
+            )
         }
     }
 }
 
 @Composable
-private fun PriceBox(component: ProductDetailsComponent) {
-    val price = component.price.asState()
-    val specialPrice = component.specialPrice.asState()
+private fun Field(
+    label: String,
+    value: androidx.compose.runtime.MutableState<String>,
+    modifier: Modifier = Modifier,
+    placeholder: String = label,
+    required: Boolean = false,
+    enabled: Boolean = true,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    allowedChars: List<String>? = null,
+    suffix: String? = null,
+    singleLine: Boolean = true,
+    minHeight: Dp = 50.dp,
+    maxLength: Int? = null,
+    decimal: Boolean = false,
+) {
+    Column(modifier = modifier) {
+        KFieldLabel(text = label, required = required, requiredColor = VendorAccent)
+        KTextField(
+            value = value.value,
+            onValueChange = { new ->
+                val allowed = when {
+                    decimal -> sanitizeDecimal(new)
+                    allowedChars == null -> new
+                    else -> new.filter { ch -> ch.toString() in allowedChars }
+                }
+                value.value = if (maxLength == null) allowed else allowed.take(maxLength)
+            },
+            placeholder = placeholder,
+            enabled = enabled,
+            keyboardType = if (decimal) KeyboardType.Decimal else keyboardType,
+            singleLine = singleLine,
+            minHeight = minHeight,
+            cursorColor = VendorAccent,
+            imeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
+            trailing = suffix?.let {
+                {
+                    KarikaText(text = it, color = KarikaUiColors.Muted, textSize = 14.sp, fontWeight = FontWeight.W600)
+                }
+            }
+        )
+        if (maxLength != null) {
+            KarikaText(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 4.dp),
+                text = "${value.value.length}/$maxLength",
+                color = if (value.value.length >= maxLength) KarikaUiColors.Red else KarikaUiColors.Subtle,
+                textSize = 12.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End
+            )
+        }
+    }
+}
+
+/** Read-only looking field that opens a picker (date, unit) when tapped. */
+@Composable
+private fun PickerField(
+    label: String,
+    value: String,
+    placeholder: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    required: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(modifier = modifier) {
+        KFieldLabel(text = label, required = required, requiredColor = VendorAccent)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(shape)
+                .background(KarikaColors.White)
+                .border(BorderStroke(1.dp, KarikaUiColors.Border), shape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            KarikaText(
+                modifier = Modifier.weight(1f),
+                text = value.ifBlank { placeholder },
+                color = if (value.isBlank()) KarikaUiColors.Subtle else KarikaUiColors.Ink,
+                textSize = 15.sp,
+                maxLines = 1
+            )
+            KIcon(icon = icon, tint = KarikaUiColors.Muted, size = 18.dp)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String? = null, checked: androidx.compose.runtime.MutableState<Boolean>) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            KarikaText(
+                text = title,
+                color = KarikaUiColors.Ink,
+                textSize = 15.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.W600
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                KarikaText(text = subtitle, color = KarikaUiColors.Muted, textSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        KToggle(checked = checked.value, color = VendorAccent) { checked.value = it }
+    }
+}
+
+@Composable
+private fun BasicSection(component: ProductDetailsComponent) {
+    Section("Osnovno") {
+        Field(label = "Naziv proizvoda", value = component.name.asState(), required = true)
+        Field(label = "Barcode", value = component.barcode.asState())
+        Field(label = "SKU", value = component.sku.asState(), enabled = false)
+    }
+}
+
+@Composable
+private fun PriceSection(component: ProductDetailsComponent) {
     val specialPriceFrom = component.specialPriceFrom.asState()
     val specialPriceTo = component.specialPriceTo.asState()
-    val showDateDialogFrom = mutableStateOf(false).asState()
-    val showDateDialogTo = mutableStateOf(false).asState()
+    val showDateDialogFrom = remember { mutableStateOf(false) }
+    val showDateDialogTo = remember { mutableStateOf(false) }
+    val numbers = KarikaConstants.numbers.plus(",")
 
-    KarikaTextField1(
-        modifier = Modifier
-            .fillMaxWidth(),
-        title = "Redovna cijena (VPC)*",
-        value = price,
-        placeholder = "Redovna cijena (VPC)",
-        keyboardType = KeyboardType.Number,
-        allowedChars = KarikaConstants.numbers.plus(","),
-        imeAction = ImeAction.Next,
-        trailingIcons = {
-            KarikaText(
-                modifier = Modifier,
-                text = "KM",
-                color = KarikaColors.Gray4,
-                textSize = 16.sp,
-                fontWeight = FontWeight.W400
-            )
-        }
-    )
-    KarikaTextField1(
-        modifier = Modifier
-            .fillMaxWidth(),
-        title = "Akcijska cijena (VPC)",
-        value = specialPrice,
-        placeholder = "Akcijska cijena (VPC)",
-        keyboardType = KeyboardType.Number,
-        imeAction = ImeAction.Next,
-        allowedChars = KarikaConstants.numbers.plus(","),
-        trailingIcons = {
-            KarikaText(
-                modifier = Modifier,
-                text = "KM",
-                color = KarikaColors.Gray4,
-                textSize = 16.sp,
-                fontWeight = FontWeight.W400
-            )
-        }
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            KarikaTextField1(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                title = "Akcijska cijena od",
-                value = specialPriceFrom,
+    Section("Cijena") {
+        Field(
+            label = "Redovna cijena (VPC)",
+            value = component.price.asState(),
+            required = true,
+            decimal = true,
+            suffix = "KM"
+        )
+        Field(
+            label = "Preporučena maloprodajna cijena",
+            value = component.suggestedRetailPrice.asState(),
+            decimal = true,
+            suffix = "KM"
+        )
+        Field(
+            label = "Akcijska cijena (VPC)",
+            value = component.specialPrice.asState(),
+            decimal = true,
+            suffix = "KM"
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PickerField(
+                modifier = Modifier.weight(1f),
+                label = "Akcija od",
+                value = specialPriceFrom.value,
                 placeholder = "Od",
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Next,
-                trailingIcons = {
-                    Icon(
-                        modifier = Modifier
-                            .onClick {
-                                showDateDialogFrom.negate()
-                            },
-                        imageVector = vectorResource(Res.drawable.ic_calendar),
-                        contentDescription = "",
-                        tint = KarikaColors.Gray2
-                    )
-                },
-                enabled = false,
-                disabledTextColor = KarikaColors.Gray2,
+                icon = vectorResource(Res.drawable.ic_k_calendar),
+                onClick = { showDateDialogFrom.negate() }
             )
-        }
-        BoxWithConstraints(modifier = Modifier.weight(1f)) {
-            KarikaTextField1(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                title = "Akcijska cijena do",
-                value = specialPriceTo,
+            PickerField(
+                modifier = Modifier.weight(1f),
+                label = "Akcija do",
+                value = specialPriceTo.value,
                 placeholder = "Do",
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Next,
-                trailingIcons = {
-                    Icon(
-                        modifier = Modifier
-                            .onClick {
-                                showDateDialogTo.negate()
-                            },
-                        imageVector = vectorResource(Res.drawable.ic_calendar),
-                        contentDescription = "",
-                        tint = KarikaColors.Gray2
-                    )
-                },
-                enabled = false,
-                disabledTextColor = KarikaColors.Gray2,
+                icon = vectorResource(Res.drawable.ic_k_calendar),
+                onClick = { showDateDialogTo.negate() }
             )
         }
     }
 
-    KarikaDatePicker(
-        showPicker = showDateDialogFrom,
-        selectableDatesInPast = true
-    ) {
+    KarikaDatePicker(showPicker = showDateDialogFrom, selectableDatesInPast = true) {
         specialPriceFrom.value = it.toDate1()
     }
-    KarikaDatePicker(
-        showPicker = showDateDialogTo,
-        selectableDatesInPast = true
-    ) {
+    KarikaDatePicker(showPicker = showDateDialogTo, selectableDatesInPast = true) {
         specialPriceTo.value = it.toDate1()
     }
 }
 
 @Composable
-private fun NameBox(component: ProductDetailsComponent) {
-    val approveProduct = component.approveProduct.asState()
-    val name = component.name.asState()
-    val barcode = component.barcode.asState()
-    val sku = component.sku.asState()
-
-    KarikaSwitch1(
-        title = "Prikaži artikal kao aktivan",
-        checked = approveProduct
-    )
-    KarikaTextField1(
-        modifier = Modifier
-            .fillMaxWidth(),
-        title = "Naziv proizvoda*",
-        value = name,
-        placeholder = "Naziv proizvoda",
-        keyboardType = KeyboardType.Text,
-        imeAction = ImeAction.Next
-    )
-    KarikaTextField1(
-        modifier = Modifier
-            .fillMaxWidth(),
-        title = "Barcode",
-        value = barcode,
-        placeholder = "Barcode",
-        keyboardType = KeyboardType.Text,
-        imeAction = ImeAction.Next
-    )
-    KarikaTextField1(
-        modifier = Modifier
-            .fillMaxWidth(),
-        title = "SKU",
-        value = sku,
-        placeholder = "SKU",
-        keyboardType = KeyboardType.Text,
-        imeAction = ImeAction.Next,
-        enabled = false,
-        disabledTextColor = KarikaColors.Gray2,
-    )
-}
-
-@Composable
-private fun MinQtyBox(component: ProductDetailsComponent) {
-    val minQty = component.minQty.asState()
+private fun StockSection(component: ProductDetailsComponent) {
     val minQtyUnit = component.minQtyUnit.asState()
-    val availableQty = component.availableQty.asState()
     val dropdownState = remember { mutableStateOf(false) }
+    val trackStock = component.trackStock.asState()
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            KarikaTextField1(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                title = "Min. Količina*",
-                value = minQty,
-                placeholder = "Min. Količina",
-                keyboardType = KeyboardType.Number,
-                imeAction = ImeAction.Next
+    Section("Količina i zalihe") {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field(
+                modifier = Modifier.weight(1f),
+                label = "Min. količina",
+                value = component.minQty.asState(),
+                required = true,
+                keyboardType = KeyboardType.Number
             )
-        }
-        BoxWithConstraints(modifier = Modifier.weight(1f)) {
-            KarikaTextField1(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                title = "Jedinica mjere*",
-                value = minQtyUnit,
-                placeholder = "Jedinica mjere",
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Next,
-                trailingIcons = {
-                    Icon(
-                        modifier = Modifier
-                            .onClick {
-                                dropdownState.negate()
-                            },
-                        imageVector = vectorResource(Res.drawable.ic_arrow_down),
-                        contentDescription = "",
-                        tint = KarikaColors.Gray2
-                    )
-                },
-                enabled = false,
-                disabledTextColor = KarikaColors.Gray2
-            )
-            if (dropdownState.value) {
-                DropdownMenu(
-                    modifier = Modifier
-                        .width(maxWidth),
-                    offset = DpOffset(x = 0.dp, y = (8).dp),
-                    shadowElevation = 10.dp,
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = KarikaColors.White,
-                    expanded = true,
-                    onDismissRequest = {
-                        dropdownState.negate()
-                    }
-                ) {
-                    component.stateHolder.commonHandler.config.value.unitOptions
-                        .forEach {
+            Box(modifier = Modifier.weight(1f)) {
+                PickerField(
+                    label = "Jedinica mjere",
+                    value = minQtyUnit.value,
+                    placeholder = "Odaberi",
+                    required = true,
+                    icon = vectorResource(Res.drawable.ic_k_chevron_down),
+                    onClick = { dropdownState.negate() }
+                )
+                if (dropdownState.value) {
+                    DropdownMenu(
+                        shadowElevation = 10.dp,
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = KarikaColors.White,
+                        expanded = true,
+                        onDismissRequest = { dropdownState.negate() }
+                    ) {
+                        component.stateHolder.commonHandler.config.value.unitOptions.forEach {
                             DropdownMenuItem(
                                 onClick = {
                                     dropdownState.negate()
@@ -466,101 +416,85 @@ private fun MinQtyBox(component: ProductDetailsComponent) {
                                 },
                                 text = {
                                     KarikaText(
-                                        modifier = Modifier,
                                         text = it.label(),
-                                        color = KarikaColors.Gray4,
-                                        textSize = 16.sp,
-                                        fontWeight = FontWeight.W400
+                                        color = KarikaUiColors.Ink,
+                                        textSize = 15.sp
                                     )
                                 }
                             )
                         }
+                    }
                 }
             }
         }
-    }
-    KarikaTextField1(
-        modifier = Modifier
-            .fillMaxWidth(),
-        title = "Dostupna količina artikala",
-        value = availableQty,
-        placeholder = "Dostupna količina artikala",
-        keyboardType = KeyboardType.Number,
-        allowedChars = KarikaConstants.numbers.plus(","),
-        imeAction = ImeAction.Next
-    )
-}
-
-@Composable
-private fun CategoriesBox(component: ProductDetailsComponent) {
-    val categories = component.categories.asState()
-    val showCategoryModal = mutableStateOf(false).asState()
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        KarikaText(
-            modifier = Modifier
-                .weight(1f),
-            text = "Kategorije",
-            color = KarikaColors.Gray4,
-            textSize = 16.sp,
-            fontWeight = FontWeight.W400
+        KDivider()
+        SwitchRow(
+            title = "Praćenje dostupnosti artikala",
+            checked = trackStock
         )
-        KarikaText(
-            modifier = Modifier
-                .onClick {
-                    showCategoryModal.negate()
-                },
-            text = "Dodaj",
-            color = KarikaColors.Blue,
-            textSize = 16.sp,
-            fontWeight = FontWeight.W600
-        )
-    }
-    FlowRow(
-        modifier = Modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        if (categories.value.isEmpty()) {
-            KarikaText(
-                modifier = Modifier
-                    .onClick {
-                        showCategoryModal.negate()
-                    }
-                    .fillMaxWidth(),
-                text = "Dodaj kategoriju",
-                color = KarikaColors.Blue,
-                textSize = 16.sp,
-                fontWeight = FontWeight.W600,
-                textAlign = TextAlign.Center
+        if (trackStock.value) {
+            Field(
+                label = "Dostupna količina artikala",
+                value = component.availableQty.asState(),
+                keyboardType = KeyboardType.Number,
+                allowedChars = KarikaConstants.numbers.plus(",")
+            )
+        } else {
+            // Stock is not tracked, so the quantity is unlimited and cannot be edited
+            KTextField(
+                value = "Neograničeno",
+                onValueChange = {},
+                enabled = false,
+                cursorColor = VendorAccent
             )
         }
-        categories.value.forEach {
-            Box(
-                modifier = Modifier
-                    .rounded(color = KarikaColors.Gray19)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoriesSection(component: ProductDetailsComponent) {
+    val categories = component.categories.asState()
+    val showCategoryModal = remember { mutableStateOf(false) }
+
+    Section("Kategorije") {
+        if (categories.value.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IconTextItem(
-                    modifier = Modifier
-                        .onClick {
-                            categories.value -= it
-                        }
-                        .padding(4.dp),
-                    icon = vectorResource(Res.drawable.ic_tertiary),
-                    iconColor = KarikaColors.Black1,
-                    iconSize = 16.dp,
-                    text = it.name,
-                    textColor = KarikaColors.Gray2,
-                    textSize = 16.sp,
-                    fontWeight = FontWeight.W700,
-                    iconPosition = FabPosition.End
-                )
+                categories.value.forEach {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(VendorAccentSoft)
+                            .clickable { categories.value -= it }
+                            .padding(start = 12.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        KarikaText(
+                            text = it.name,
+                            color = VendorAccent,
+                            textSize = 13.sp,
+                            fontWeight = FontWeight.W600,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        KIcon(icon = vectorResource(Res.drawable.ic_k_close), tint = VendorAccent, size = 13.dp)
+                    }
+                }
             }
         }
+        KTonalButton(
+            modifier = Modifier.fillMaxWidth(),
+            text = if (categories.value.isEmpty()) "Dodaj kategoriju" else "Izmijeni kategorije",
+            icon = vectorResource(Res.drawable.ic_k_plus),
+            background = VendorAccentSoft,
+            color = VendorAccent,
+            onClick = { showCategoryModal.negate() }
+        )
     }
+
     if (showCategoryModal.value) {
         ChooseCategoryModal(
             categories = component.stateHolder.commonHandler.categories.value,
@@ -569,73 +503,174 @@ private fun CategoriesBox(component: ProductDetailsComponent) {
                 categories.value = it
                 showCategoryModal.negate()
             },
-            onCancel = {
-                showCategoryModal.negate()
-            }
+            onCancel = { showCategoryModal.negate() }
         )
     }
 }
 
 @Composable
-private fun SwitchBox(component: ProductDetailsComponent) {
-    val onlyKarika = component.onlyKarika.asState()
-    val availableMessages = component.availableMessages.asState()
-    KarikaSwitch1(
-        title = "Prikaži u sekciji: “Samo na karici”",
-        checked = onlyKarika
-    )
-    KarikaSwitch1(
-        title = "Dozvoli kupcu da pošalje poruku za ovaj proizvod",
-        checked = availableMessages
-    )
+private fun SettingsSection(component: ProductDetailsComponent) {
+    Section("Postavke prikaza") {
+        SwitchRow(
+            title = "Aktiviraj artikal",
+            subtitle = "Aktivan artikal vide kupci u katalogu.",
+            checked = component.approveProduct.asState()
+        )
+        KDivider()
+        SwitchRow(
+            title = "Poruke kupaca",
+            subtitle = "Dozvoli kupcu da pošalje poruku za ovaj proizvod.",
+            checked = component.availableMessages.asState()
+        )
+    }
 }
 
 @Composable
-private fun DescBox(component: ProductDetailsComponent) {
-    val shortDesc = component.shortDesc.asState()
-    val longDesc = component.longDesc.asState()
-
-    KarikaTextField1(
-        modifier = Modifier
-            .heightIn(min = 120.dp)
-            .fillMaxWidth(),
-        title = "Kratki opis artikla",
-        value = shortDesc,
-        placeholder = "Kratki opis artikla",
-        keyboardType = KeyboardType.Text,
-        imeAction = ImeAction.Next
-    )
-    KarikaTextField1(
-        modifier = Modifier
-            .heightIn(min = 120.dp)
-            .fillMaxWidth(),
-        title = "Opis artikla",
-        value = longDesc,
-        placeholder = "Opis artikla",
-        keyboardType = KeyboardType.Text,
-        imeAction = ImeAction.Next
-    )
+private fun DescriptionSection(component: ProductDetailsComponent) {
+    Section("Opis") {
+        RichTextField(
+            label = "Kratki opis artikla (max 250 znakova)",
+            value = component.shortDesc.asState(),
+            maxLength = 250,
+            minHeight = 100.dp
+        )
+        RichTextField(
+            label = "Opis artikla (max 2000 znakova)",
+            value = component.longDesc.asState(),
+            maxLength = 2000,
+            minHeight = 140.dp
+        )
+    }
 }
 
 @Composable
-private fun ButtonsBox(component: ProductDetailsComponent) {
-    Box(
-        modifier = Modifier
-            .background(color = KarikaColors.White)
-            .fillMaxWidth()
-    ) {
-        HorizontalSecondaryButtons(
-            modifier = Modifier
-                .padding(16.dp),
-            primaryTitle = "Spasi artikal",
-            secondaryTitle = "Nazad"
+private fun ImagesSection(component: ProductDetailsComponent) {
+    val product by component.product.collectAsState()
+    // The main image always comes first; the rest keep their gallery order
+    val images = product.mediaGallery
+        .filter { !it.markAsDeleted }
+        .sortedByDescending { component.isPrimaryImage(it, product) }
+
+    Section("Slike proizvoda") {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (it == "Nazad") {
-                component.dashBack()
-                return@HorizontalSecondaryButtons
+            items(items = images) { media ->
+                val primary = component.isPrimaryImage(media, product)
+                ImageTile(
+                    media = media,
+                    primary = primary,
+                    onOpen = { component.showImagePreview(media.image().toString()) },
+                    onMakePrimary = { component.setPrimaryImage(media) },
+                    onDelete = { component.removeImage(media) }
+                )
             }
+            item {
+                Box(
+                    modifier = Modifier
+                        .width(ImageTileWidth)
+                        .height(ImageTileWidth + 40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { component.pickImage() }
+                        .dashedBorder(color = VendorAccent, cornerRadius = 14.dp, strokeWidth = 1.5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        KIcon(icon = vectorResource(Res.drawable.ic_k_image), tint = KarikaUiColors.Ink, size = 30.dp)
+                        Spacer(Modifier.height(8.dp))
+                        KarikaText(
+                            text = "Dodaj sliku",
+                            color = VendorAccent,
+                            textSize = 13.sp,
+                            fontWeight = FontWeight.W700
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
-            component.save()
+private val ImageTileWidth = 150.dp
+
+/** One image with a delete button, a "GLAVNA" badge when it is the main one, and a main-image radio. */
+@Composable
+private fun ImageTile(
+    media: MediaGallery,
+    primary: Boolean,
+    onOpen: () -> Unit,
+    onMakePrimary: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .width(ImageTileWidth)
+            .clip(shape)
+            .background(KarikaColors.White)
+            .border(1.dp, if (primary) VendorAccent else KarikaUiColors.Line, shape)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(ImageTileWidth)) {
+            KarikaImage(
+                modifier = Modifier.fillMaxSize().clickable(onClick = onOpen),
+                model = media.image()
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(KarikaColors.White.copy(alpha = 0.92f))
+                    .clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center
+            ) {
+                KIcon(icon = vectorResource(Res.drawable.ic_k_trash), tint = KarikaUiColors.Ink, size = 16.dp)
+            }
+            if (primary) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(VendorAccent)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    KarikaText(
+                        text = "GLAVNA",
+                        color = KarikaColors.White,
+                        textSize = 11.sp,
+                        fontWeight = FontWeight.W700
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onMakePrimary)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, if (primary) VendorAccent else KarikaUiColors.Subtle, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (primary) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(VendorAccent))
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            KarikaText(
+                text = "Glavna slika",
+                color = KarikaUiColors.Ink,
+                textSize = 13.sp,
+                maxLines = 1
+            )
         }
     }
 }
@@ -662,3 +697,19 @@ fun Modifier.dashedBorder(
         }
     }
 )
+
+/** Digits with one decimal separator (comma or dot) and at most two decimals. */
+private fun sanitizeDecimal(input: String): String {
+    val out = StringBuilder()
+    var separatorAt = -1
+    for (ch in input) {
+        when {
+            ch.isDigit() -> if (separatorAt < 0 || out.length - separatorAt <= 2) out.append(ch)
+            (ch == ',' || ch == '.') && separatorAt < 0 && out.isNotEmpty() -> {
+                separatorAt = out.length
+                out.append(ch)
+            }
+        }
+    }
+    return out.toString()
+}

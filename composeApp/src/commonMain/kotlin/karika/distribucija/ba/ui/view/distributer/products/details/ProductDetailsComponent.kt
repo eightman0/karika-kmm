@@ -29,17 +29,23 @@ class ProductDetailsComponent(
     private val _product = MutableStateFlow(product)
     val product = _product.asStateFlow()
 
-    val approveProduct = mutableStateOf(product.approved())
+    // "Aktiviraj artikal": the product's Magento visibility, as on the web
+    val approveProduct = mutableStateOf(product.visibleInShop())
     val name = mutableStateOf(product.name ?: "")
     val barcode = mutableStateOf("")
     val sku = mutableStateOf(product.sku ?: "")
     val price = mutableStateOf(product.price ?: "")
+    val suggestedRetailPrice = mutableStateOf(product.suggestedRetailPrice?.takeIf { it.toDoubleOrNull() != 0.0 } ?: "")
     val specialPrice = mutableStateOf(product.specialPrice ?: "")
     val specialPriceFrom = mutableStateOf(product.specialPriceFrom?.toDate1() ?: "")
     val specialPriceTo = mutableStateOf(product.specialPriceTo?.toDate1() ?: "")
     val minQty = mutableStateOf(product.minQty ?: "")
     val minQtyUnit = mutableStateOf(minQtyUnit(product))
     val availableQty = mutableStateOf(product.salableQty ?: "")
+    // Off means the stock is unlimited and no quantity is sent
+    val trackStock = mutableStateOf(!product.stockNotTracked())
+    /** Key ([imageKey]) of the image picked as the main one; null keeps the first image as main. */
+    val primaryImageKey = mutableStateOf<String?>(product.image?.trim('/'))
     val categories = mutableStateOf(categories(product))
     val onlyKarika = mutableStateOf(product.isExclusive == "1")
     val availableMessages = mutableStateOf(product.enabledMessages == "1")
@@ -66,7 +72,12 @@ class ProductDetailsComponent(
                             minQty.value = result.data.minQty ?: ""
                             minQtyUnit.value = minQtyUnit(result.data)
 
+                            suggestedRetailPrice.value =
+                                result.data.suggestedRetailPrice?.takeIf { it.toDoubleOrNull() != 0.0 } ?: ""
+                            approveProduct.value = result.data.visibleInShop()
                             availableQty.value = result.data.qty ?: ""
+                            primaryImageKey.value = result.data.image?.trim('/')
+                            trackStock.value = !result.data.stockNotTracked()
                             onlyKarika.value = result.data.isExclusive == "1"
                             availableMessages.value = result.data.enabledMessages == "1"
                             shortDesc.value = result.data.shortDescription ?: ""
@@ -83,8 +94,37 @@ class ProductDetailsComponent(
         }
     }
 
+    private fun MediaGallery.imageKey(): String? = (url ?: filename)?.trim('/')
+
+    /** Images that are shown: not removed, in gallery order. */
+    fun visibleImages(p: VendorProduct = product.value) = p.mediaGallery.filter { !it.markAsDeleted }
+
+    fun isPrimaryImage(media: MediaGallery, p: VendorProduct = product.value): Boolean {
+        val visible = visibleImages(p)
+        val chosen = visible.find { it.imageKey() == primaryImageKey.value } ?: visible.firstOrNull()
+        return chosen === media
+    }
+
+    fun setPrimaryImage(media: MediaGallery) {
+        primaryImageKey.value = media.imageKey()
+    }
+
+    fun removeImage(media: MediaGallery) {
+        _product.update { p ->
+            p.copy(
+                media = if (media.url == null) {
+                    // Not uploaded yet, so it is only dropped from the list
+                    p.mediaGallery.filter { it !== media }
+                } else {
+                    // Uploaded earlier: removed on the server when the product is saved
+                    p.mediaGallery.map { if (it === media) it.copy(markAsDeleted = true) else it }
+                }
+            )
+        }
+    }
+
     fun pickImage() {
-        stateHolder.handler.pickFile { name, data ->
+        stateHolder.handler.pickFile(arrayOf("image/jpeg", "image/jpg", "image/png", "image/heic", "image/heif")) { name, data ->
             if (product.value.mediaGallery.any { it.filename == name }) {
                 showMessage("Slika već dodana!")
                 return@pickFile
@@ -141,20 +181,35 @@ class ProductDetailsComponent(
 
             }.await()
 
+            // Main image: sent when it differs from what the product has, or when it is a new upload
+            val visible = visibleImages()
+            val chosen = visible.find { it.imageKey() == primaryImageKey.value } ?: visible.firstOrNull()
+            val newMedia = product.value.media?.filter { it.data != null } ?: emptyList()
+            val primaryImage = when {
+                chosen == null -> null
+                chosen.url != null ->
+                    chosen.url.takeIf { it?.trim('/') != product.value.image?.trim('/') }
+                else -> newImages.getOrNull(newMedia.indexOfFirst { it === chosen })
+            }
+
             repository.saveProduct(
                 product = VendorProduct(
                     productId = product.value.productId,
-                    status = approveProduct.value.toStatus(),
+                    // Approval status is not changed from here; only the visibility is
+                    status = product.value.status ?: "1",
+                    visibility = if (approveProduct.value) "4" else "1",
                     name = name.value,
                     minQty = minQty.value,
                     minQtyUnit = stateHolder.commonHandler.config.value.unitOptions.find { it.label == minQtyUnit.value }
                         ?.unit(),
                     qty = availableQty.value,
-                    manageStock = "1",
-                    //useConfigManageStock = makeDefaultStock.value.toInt(),
-                    price = price.value,
+                    manageStock = if (trackStock.value) "1" else "0",
+                    // Tracking on: null (not sent). Tracking off keeps the earlier value "1".
+                    useConfigManageStock = if (trackStock.value) null else "1",
+                    price = price.value.toServerDecimal(),
+                    suggestedRetailPrice = suggestedRetailPrice.value.toServerDecimal(),
                     sku = sku.value,
-                    specialPrice = specialPrice.value,
+                    specialPrice = specialPrice.value.toServerDecimal(),
                     specialPriceFrom = specialPriceFrom.value,
                     specialPriceTo = specialPriceTo.value,
                     newsFrom = null,
@@ -172,7 +227,7 @@ class ProductDetailsComponent(
                 ),
                 removeImages = product.value.media?.filter { it.markAsDeleted } ?: emptyList(),
                 newImages = newImages,
-                //primaryImage = primaryImage
+                primaryImage = primaryImage
             ).collect { result ->
                 when (result) {
                     is ResultState.Loading -> showLoader()
@@ -267,16 +322,11 @@ class ProductDetailsComponent(
     }
 }
 
-private fun Boolean.toStatus(): String {
-    return when (this) {
-        true -> "1"
-        false -> "2"
-    }
-}
-
 fun Boolean.toInt(): String {
     return when (this) {
         true -> "1"
         false -> "0"
     }
 }
+/** The server reads decimals with a dot, while users may type a comma. */
+private fun String.toServerDecimal(): String = replace(',', '.').trimEnd('.')

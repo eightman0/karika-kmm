@@ -330,7 +330,9 @@ internal class DashApi {
                     formData {
                         append("product[name]", product.name ?: "")
                         append("product[status]", product.status ?: "2")
+                        product.visibility?.let { append("product[visibility]", it) }
                         append("product[price]", product.price ?: "")
+                        append("product[suggested_retail_price]", product.suggestedRetailPrice ?: "")
                         product
                             .takeIf { it.specialPrice != null }
                             ?.takeIf { it.specialPriceTo != null }
@@ -354,10 +356,10 @@ internal class DashApi {
                                 "product[quantity_and_stock_status][qty]",
                                 product.qty?.ifEmpty { "99999" } ?: "99999")
                         }
-                        append(
-                            "product[stock_data][use_config_manage_stock]",
-                            product.useConfigManageStock ?: "1"
-                        )
+                        // null is not sent at all, so the store's own setting stays untouched
+                        product.useConfigManageStock?.let {
+                            append("product[stock_data][use_config_manage_stock]", it)
+                        }
                         // append(
                         //     "product[quantity_and_stock_status][is_in_stock]",
                         //     product.isInStock ?: ""

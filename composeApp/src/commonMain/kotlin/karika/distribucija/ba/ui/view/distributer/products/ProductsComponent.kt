@@ -7,6 +7,7 @@ import karika.distribucija.ba.domain.model.ResultState
 import karika.distribucija.ba.domain.model.VendorProduct
 import karika.distribucija.ba.ui.common.CommonComponent
 import karika.distribucija.ba.ui.common.state.KarikaStateHolder
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -19,17 +20,24 @@ class ProductsComponent(componentContext: ComponentContext, stateHolder: KarikaS
     val products = _products.asStateFlow()
     val searchText = mutableStateOf("")
 
+    // Set synchronously: `loader` only flips once the request starts, so two triggers in the same
+    // frame (first load and "reached the end of the empty list") would both load page 1.
+    private var loadJob: Job? = null
+
     override fun loadNextPage(reset: Boolean) {
         if (reset) {
+            // A new search or refresh replaces whatever is still loading
+            loadJob?.cancel()
+            loadJob = null
             hasNextPage = true
             currentPage = 1
         }
 
-        if (!hasNextPage || loader.value) {
+        if (!hasNextPage || loadJob?.isActive == true) {
             return
         }
 
-        scope.launch {
+        loadJob = scope.launch {
             DashRepository().getProducts(
                 pageSize = pageSize,
                 currentPage = currentPage,
@@ -48,7 +56,8 @@ class ProductsComponent(componentContext: ComponentContext, stateHolder: KarikaS
                             if (reset) {
                                 result.data
                             } else {
-                                it.plus(result.data)
+                                val known = it.mapTo(HashSet()) { p -> p.productId }
+                                it + result.data.filter { p -> p.productId == null || p.productId !in known }
                             }
                         }
                         currentPage++
@@ -62,6 +71,9 @@ class ProductsComponent(componentContext: ComponentContext, stateHolder: KarikaS
                 }
 
             }
+        }.also { job ->
+            // A cancelled request never reports back, so it must not leave the loader spinning
+            job.invokeOnCompletion { cause -> if (cause != null) hideLoader() }
         }
     }
 }

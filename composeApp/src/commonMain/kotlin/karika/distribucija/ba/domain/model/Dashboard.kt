@@ -232,6 +232,7 @@ data class VendorProduct(
     @SerialName("name") var name: String? = null,
     @SerialName("price") var price: String? = null,
     @SerialName("original_price") var originalPrice: String? = null,
+    @SerialName("suggested_retail_price") var suggestedRetailPrice: String? = null,
     @SerialName("row_total") var rowTotal: String? = null,
     @SerialName("mp_reward_earn") var mpRewardEarn: String? = null,
     @SerialName("sku") var sku: String? = null,
@@ -248,6 +249,7 @@ data class VendorProduct(
     @SerialName("salable_qty") var salableQty: String? = null,
     @SerialName("is_in_stock") var isInStock: String? = null,
     @SerialName("status") var status: String? = null,
+    @SerialName("visibility") var visibility: String? = null,
     @SerialName("b2b_min_qty") var minQty: String? = null,
     @SerialName("min_quantity_unit") var minQtyUnit: String? = null,
     @SerialName("special_price") var specialPrice: String? = null,
@@ -272,15 +274,24 @@ data class VendorProduct(
         get() = media ?: emptyList()
 
     fun approved() = if (status == null) true else status == "1"
+
+    /** Magento visibility: 1 is "Not Visible Individually", 2-4 show the product in catalog and/or search. */
+    fun visibleInShop(): Boolean = if (visibility == null) approved() else visibility != "1"
+    /** The server sends `is_in_stock` as a boolean in the product list and as "1"/"0" elsewhere. */
+    fun inStock(): Boolean = isInStock == "1" || isInStock.equals("true", ignoreCase = true)
+
+    /** Stock is not tracked for the product, so the quantity says nothing about availability. */
+    fun stockNotTracked(): Boolean = manageStock == "0" || manageStock.equals("false", ignoreCase = true)
+
     fun isInStockLabel(): String {
         if (!approved()) {
             return "Čeka odobrenje"
         }
-        return if (isInStock == "1") "Na zalihama" else "Nije na zalihama"
+        return if (inStock()) "Na zalihama" else "Nije na zalihama"
     }
 
-    fun isInStockColor() = if (isInStock == "1") KarikaColors.Approved else KarikaColors.Red4_10
-    fun isInStockTextColor() = if (isInStock == "1") KarikaColors.Green3 else KarikaColors.Red4
+    fun isInStockColor() = if (inStock()) KarikaColors.Approved else KarikaColors.Red4_10
+    fun isInStockTextColor() = if (inStock()) KarikaColors.Green3 else KarikaColors.Red4
 
     fun salableQtyLabel(): String {
         if (!approved()) {
@@ -347,7 +358,7 @@ data class VendorProduct(
 
     fun status(): String {
         return when (status) {
-            "1" -> "Odobreno"
+            "1" -> "Aktivan"
             "2" -> "Na čekanju"
             "3" -> "Obrisan"
             "0" -> "Nije Odobreno"

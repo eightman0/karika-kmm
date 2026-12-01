@@ -90,6 +90,7 @@ import karikav2.composeapp.generated.resources.ic_k_close
 import karikav2.composeapp.generated.resources.ic_k_inbox
 import karikav2.composeapp.generated.resources.ic_k_logout_left
 import karikav2.composeapp.generated.resources.ic_k_shield
+import karikav2.composeapp.generated.resources.ic_k_store
 import karikav2.composeapp.generated.resources.ic_k_tag
 import karikav2.composeapp.generated.resources.ic_k_user
 import karikav2.composeapp.generated.resources.ic_k_users
@@ -264,6 +265,11 @@ fun DashboardView(component: DashboardComponent) {
                             selected = activeInstance is DashChild.Orders || activeInstance is DashChild.OrderDetails
                         ) { go(DashConfig.Orders) }
                         DrawerItem(
+                            text = "Artikli",
+                            icon = vectorResource(Res.drawable.ic_k_store),
+                            selected = activeInstance is DashChild.Products || activeInstance is DashChild.ProductDetails
+                        ) { go(DashConfig.Products) }
+                        DrawerItem(
                             text = "Rabati",
                             icon = vectorResource(Res.drawable.ic_k_tag),
                             selected = activeInstance is DashChild.Customers || activeInstance is DashChild.CustomerRuleEditor
@@ -419,11 +425,11 @@ private fun DashChild.title(): String = when (this) {
 /** Screens with their own back header instead of the supplier header. */
 private fun DashChild.hasOwnHeader(): Boolean =
     this is DashChild.OrderDetails || this is DashChild.CustomerRuleEditor || this is DashChild.MessageDetails ||
-        this is DashChild.EmployeeLocations
+        this is DashChild.EmployeeLocations || this is DashChild.ProductDetails
 
 /** Screens that continue the white header with their own content (search, tabs). */
 private fun DashChild.continuesHeader(): Boolean =
-    this is DashChild.Orders || this is DashChild.Profile
+    this is DashChild.Orders || this is DashChild.Products || this is DashChild.Profile
 
 /** Drawer row: icon and label, highlighted with the supplier accent when selected, optional badge. */
 @Composable

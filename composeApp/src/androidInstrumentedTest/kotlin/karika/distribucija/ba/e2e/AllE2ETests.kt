@@ -33,6 +33,7 @@ import org.junit.runners.Suite
     VendorOrdersE2ETest::class,
     VendorScreensE2ETest::class,
     VendorEmployeesE2ETest::class,
+    VendorProductsE2ETest::class,
     VendorOrderActionsE2ETest::class,
     VendorPushE2ETest::class,
     // Komercijalista
