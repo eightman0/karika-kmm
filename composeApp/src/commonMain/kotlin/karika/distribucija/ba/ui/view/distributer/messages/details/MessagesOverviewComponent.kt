@@ -64,11 +64,37 @@ class MessagesOverviewComponent(
         scope.launch {
             chatRepository.getRecipients(axis).collect { result ->
                 if (result is ResultState.Success) {
-                    _recipients.update { result.data }
+                    _recipients.update { mergeRecipients(it, result.data) }
+                }
+            }
+        }
+        if (axis == ChatAxis.VENDOR_CUSTOMER) loadAllCustomers()
+    }
+
+    /** The chat endpoint lists only some customers; the supplier must see all of theirs. */
+    private fun loadAllCustomers() {
+        scope.launch {
+            messagesRepository.shops().collect { result ->
+                if (result is ResultState.Success) {
+                    val shops = result.data.mapNotNull { shop ->
+                        val id = shop.id?.toLongOrNull() ?: return@mapNotNull null
+                        ChatRecipient(
+                            axis = ChatAxis.VENDOR_CUSTOMER,
+                            counterpartId = id,
+                            counterpartType = "customer",
+                            name = shop.name?.takeIf { it.isNotBlank() } ?: shop.email
+                        )
+                    }
+                    _recipients.update { mergeRecipients(it, shops) }
                 }
             }
         }
     }
+
+    private fun mergeRecipients(current: List<ChatRecipient>, added: List<ChatRecipient>) =
+        (current + added)
+            .distinctBy { it.counterpartId ?: it.name }
+            .sortedBy { it.name?.lowercase() }
 
     fun isMine(message: ChatMessage, me: VendorOperationsMe): Boolean {
         if (conversationState.value.axis != ChatAxis.STAFF) {
