@@ -232,9 +232,9 @@ class ProductDetailsComponent(
                 when (result) {
                     is ResultState.Loading -> showLoader()
                     is ResultState.Success -> {
-                        _product.update { it.copy(productId = result.data) }
-                        getProduct()
+                        hideLoader()
                         showMessage("Artikal je uspješno sačuvan.")
+                        dashBack()
                     }
 
                     is ResultState.Error -> {

@@ -30,6 +30,12 @@ import karika.distribucija.ba.ui.components.KIcon
 import karikav2.composeapp.generated.resources.Res
 import karikav2.composeapp.generated.resources.ic_k_chevron_down
 import org.jetbrains.compose.resources.vectorResource
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -78,6 +84,8 @@ fun RichTextField(
     minHeight: Dp = 120.dp,
 ) {
     val state = rememberRichTextState()
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
     // The HTML this field last wrote or loaded, so its own edits are not loaded back
     var lastHtml by remember { mutableStateOf<String?>(null) }
     var length by remember { mutableStateOf(0) }
@@ -124,7 +132,18 @@ fun RichTextField(
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 BasicRichTextEditor(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewRequester(bringIntoView)
+                        .onFocusChanged {
+                            if (it.isFocused) {
+                                scope.launch {
+                                    // Wait for the keyboard to resize the screen, then scroll the field into view
+                                    delay(300)
+                                    bringIntoView.bringIntoView()
+                                }
+                            }
+                        },
                     state = state,
                     textStyle = TextStyle(
                         color = KarikaUiColors.Ink,

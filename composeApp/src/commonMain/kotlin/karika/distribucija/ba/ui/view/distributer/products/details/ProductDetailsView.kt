@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,14 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,7 +64,6 @@ import karika.distribucija.ba.ui.components.KarikaImage
 import karika.distribucija.ba.ui.components.KarikaText
 import karika.distribucija.ba.ui.components.KarikaUiColors
 import karika.distribucija.ba.ui.components.asState
-import karika.distribucija.ba.ui.components.hideKeyboard
 import karika.distribucija.ba.ui.components.negate
 import karika.distribucija.ba.ui.view.distributer.VendorAccent
 import karika.distribucija.ba.ui.view.distributer.VendorAccentSoft
@@ -90,24 +85,15 @@ import org.jetbrains.compose.resources.vectorResource
 
 @Composable
 fun ProductDetailsView(component: ProductDetailsComponent) {
-    val focusManager = LocalFocusManager.current
     val product by component.product.collectAsState()
     val name = component.name.asState()
     val showAIModal = remember { mutableStateOf(false) }
     val isNew = product.productId == null
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                focusManager.clearFocus()
-                return Offset.Zero
-            }
-        }
-    }
-
     Column(
         modifier = Modifier
             .background(color = KarikaUiColors.Page)
             .fillMaxSize()
+            .imePadding()
     ) {
         KBackHeader(
             title = if (isNew) "Novi artikal" else product.name.orEmpty().ifBlank { "Artikal" },
@@ -130,8 +116,6 @@ fun ProductDetailsView(component: ProductDetailsComponent) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .nestedScroll(nestedScrollConnection)
-                .hideKeyboard()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

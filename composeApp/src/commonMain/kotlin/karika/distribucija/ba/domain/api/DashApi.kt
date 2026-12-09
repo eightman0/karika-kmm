@@ -352,9 +352,14 @@ internal class DashApi {
 
                         append("product[stock_data][manage_stock]", product.manageStock ?: "0")
                         if (product.manageStock == "1") {
+                            val qty = product.qty?.ifEmpty { "99999" } ?: "99999"
+                            append("product[quantity_and_stock_status][qty]", qty)
+                            // Without it a new product is saved out of stock, so its quantity reads 0
+                            val inStock = (qty.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0.0
                             append(
-                                "product[quantity_and_stock_status][qty]",
-                                product.qty?.ifEmpty { "99999" } ?: "99999")
+                                "product[quantity_and_stock_status][is_in_stock]",
+                                if (inStock) "1" else "0"
+                            )
                         }
                         // null is not sent at all, so the store's own setting stays untouched
                         product.useConfigManageStock?.let {
