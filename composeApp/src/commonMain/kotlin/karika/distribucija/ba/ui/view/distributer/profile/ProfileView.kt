@@ -70,6 +70,9 @@ import karika.distribucija.ba.ui.view.distributer.VendorAccentSoft
 import karika.distribucija.ba.ui.view.distributer.dashboard.DashConfig
 import karika.distribucija.ba.ui.view.distributer.products.details.dashedBorder
 import karika.distribucija.ba.ui.view.shop.profile.account.ChangePasswordSheet
+import karika.distribucija.ba.ui.view.shop.profile.account.ContactChangeSheet
+import karika.distribucija.ba.ui.view.shop.profile.account.ContactKind
+import karika.distribucija.ba.ui.view.shop.profile.account.PendingEmailNotice
 import karika.distribucija.ba.util.KarikaConstants
 import karikav2.composeapp.generated.resources.Res
 import karikav2.composeapp.generated.resources.ic_k_bell
@@ -78,6 +81,7 @@ import karikav2.composeapp.generated.resources.ic_k_check
 import karikav2.composeapp.generated.resources.ic_k_image
 import karikav2.composeapp.generated.resources.ic_k_lock
 import karikav2.composeapp.generated.resources.ic_k_mail
+import karikav2.composeapp.generated.resources.ic_k_phone
 import karikav2.composeapp.generated.resources.ic_k_trash
 import org.jetbrains.compose.resources.vectorResource
 
@@ -124,6 +128,7 @@ fun ProfileView(component: ProfileComponent) {
     }
 
     ChangePassword(component)
+    ContactChangeSheet(component.contactChange)
     DeleteAccountConfirmation(component)
 
     LaunchedEffect(Unit) {
@@ -476,6 +481,32 @@ private fun SettingsTab(component: ProfileComponent) {
 
     SectionTitle("Sigurnost")
     KCard(modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+        val contact = component.contactChange.contact.value
+        PendingEmailNotice(component.contactChange)
+        if (contact?.pendingEmail != null) KDivider()
+        if (contact?.canChangeEmail != false) {
+            KMenuRow(
+                text = "Promijeni email adresu",
+                icon = vectorResource(Res.drawable.ic_k_mail),
+                tileBackground = VendorAccentSoft,
+                iconTint = VendorAccent
+            ) {
+                component.contactChange.open(ContactKind.Email)
+            }
+            KDivider()
+        }
+        // Always shown; the server answers 403 until it allows the phone change for vendors
+        run {
+            KMenuRow(
+                text = "Promijeni broj telefona",
+                icon = vectorResource(Res.drawable.ic_k_phone),
+                tileBackground = VendorAccentSoft,
+                iconTint = VendorAccent
+            ) {
+                component.contactChange.open(ContactKind.Phone)
+            }
+            KDivider()
+        }
         KMenuRow(
             text = "Promijeni lozinku",
             icon = vectorResource(Res.drawable.ic_k_lock),

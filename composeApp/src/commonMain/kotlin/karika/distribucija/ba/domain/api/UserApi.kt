@@ -1,6 +1,7 @@
 package karika.distribucija.ba.domain.api
 
 import io.ktor.client.call.body
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -16,6 +17,11 @@ import karika.distribucija.ba.domain.model.Blog
 import karika.distribucija.ba.domain.model.ChangePasswordRequest
 import karika.distribucija.ba.domain.model.ChangePasswordResponse
 import karika.distribucija.ba.domain.model.Config
+import karika.distribucija.ba.domain.model.ContactChangeEmailRequest
+import karika.distribucija.ba.domain.model.ContactChangeException
+import karika.distribucija.ba.domain.model.ContactChangeOutcome
+import karika.distribucija.ba.domain.model.ContactChangePhoneRequest
+import karika.distribucija.ba.domain.model.ProfileContactResponse
 import karika.distribucija.ba.domain.model.ForgotPasswordRequest
 import karika.distribucija.ba.domain.model.NotificationPreferences
 import karika.distribucija.ba.domain.model.NotificationPreferencesResponse
@@ -80,6 +86,38 @@ internal class UserApi {
         ) {
             header(HttpHeaders.Accept, "application/json")
             setBody(ChangePasswordRequest(old, new, new))
+        }
+    }
+
+    suspend fun profileContact(): Result<HttpResponse> = runCatching {
+        return@runCatching HttpClientProvider.client.get(urlV1("profile/contact")) {
+            header(HttpHeaders.Accept, "application/json")
+        }
+    }
+
+    suspend fun changeEmail(newEmail: String, password: String): Result<HttpResponse> = runCatching {
+        return@runCatching HttpClientProvider.client.post(urlV1("profile/email-change")) {
+            header(HttpHeaders.Accept, "application/json")
+            setBody(ContactChangeEmailRequest(newEmail, password))
+        }
+    }
+
+    suspend fun resendEmailChange(): Result<HttpResponse> = runCatching {
+        return@runCatching HttpClientProvider.client.post(urlV1("profile/email-change/resend")) {
+            header(HttpHeaders.Accept, "application/json")
+        }
+    }
+
+    suspend fun cancelEmailChange(): Result<HttpResponse> = runCatching {
+        return@runCatching HttpClientProvider.client.delete(urlV1("profile/email-change")) {
+            header(HttpHeaders.Accept, "application/json")
+        }
+    }
+
+    suspend fun changePhone(phone: String, password: String): Result<HttpResponse> = runCatching {
+        return@runCatching HttpClientProvider.client.post(urlV1("profile/phone")) {
+            header(HttpHeaders.Accept, "application/json")
+            setBody(ContactChangePhoneRequest(phone, password))
         }
     }
 
@@ -325,4 +363,57 @@ class UserRepository internal constructor() {
             emit(ResultState.Error(e.message))
         }
     }.flowOn(Dispatchers.Default)
+
+    fun profileContact() = contactCall { UserApi().profileContact() }
+
+    fun changeEmail(newEmail: String, password: String) =
+        contactCall { UserApi().changeEmail(newEmail, password) }
+
+    fun resendEmailChange() = contactCall { UserApi().resendEmailChange() }
+
+    fun cancelEmailChange() = contactCall { UserApi().cancelEmailChange() }
+
+    fun changePhone(phone: String, password: String) =
+        contactCall { UserApi().changePhone(phone, password) }
+
+    /** Reads the body on every status: the server sends a ready Bosnian message and the field for errors. */
+    private fun contactCall(call: suspend () -> Result<HttpResponse>): Flow<ContactState> = flow {
+        emit(ContactState.Loading)
+        try {
+            val response = call().getOrNoInternet()
+            val body = runCatching { response.body<ProfileContactResponse>() }.getOrNull()
+            if (response.status == HttpStatusCode.OK && body?.status != false) {
+                emit(ContactState.Done(ContactChangeOutcome(body?.message.orEmpty(), body?.data)))
+            } else {
+                val field = body?.errors?.keys?.firstOrNull()
+                emit(
+                    ContactState.Failed(
+                        ContactChangeException(
+                            message = body?.errors?.values?.firstOrNull()?.firstOrNull()
+                                ?: if (response.status.value >= 500 && body?.code == null) {
+                                    // Unhandled server exception ("Server Error"): not a text for the user
+                                    "Usluga je privremeno nedostupna. Pokušajte ponovo kasnije."
+                                } else {
+                                    body?.message?.takeIf { it.isNotBlank() }
+                                }
+                                ?: "Došlo je do greške. Pokušajte ponovo!",
+                            code = body?.code,
+                            field = field,
+                            unauthorized = response.status == HttpStatusCode.Unauthorized
+                        )
+                    )
+                )
+            }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emit(ContactState.Failed(ContactChangeException(e.message ?: "Došlo je do greške. Pokušajte ponovo!")))
+        }
+    }.flowOn(Dispatchers.Default)
+}
+
+sealed interface ContactState {
+    data object Loading : ContactState
+    data class Done(val outcome: ContactChangeOutcome) : ContactState
+    data class Failed(val error: ContactChangeException) : ContactState
 }

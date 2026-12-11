@@ -79,6 +79,7 @@ import karikav2.composeapp.generated.resources.ic_k_chat
 import karikav2.composeapp.generated.resources.ic_k_chevron_down
 import karikav2.composeapp.generated.resources.ic_k_lock
 import karikav2.composeapp.generated.resources.ic_k_mail
+import karikav2.composeapp.generated.resources.ic_k_phone
 import karikav2.composeapp.generated.resources.ic_k_trash
 import org.jetbrains.compose.resources.vectorResource
 
@@ -195,6 +196,7 @@ fun AccountView(component: AccountComponent) {
                 }
             )
         }
+        ContactChangeSheet(component.contactChange)
         DeleteAccountConfirmation(component)
     }
 }
@@ -251,7 +253,26 @@ private fun ContactInfo(
                 )
             )
         }
+        val contact = component.contactChange.contact.value
         KCard(modifier = Modifier.fillMaxWidth()) {
+            PendingEmailNotice(component.contactChange)
+            if (contact?.pendingEmail != null) KDivider()
+            if (contact?.canChangeEmail != false) {
+                KMenuRow(
+                    text = "Promijeni email adresu",
+                    icon = vectorResource(Res.drawable.ic_k_mail),
+                    onClick = { component.contactChange.open(ContactKind.Email) }
+                )
+                KDivider()
+            }
+            if (contact?.canChangePhone != false) {
+                KMenuRow(
+                    text = "Promijeni broj telefona",
+                    icon = vectorResource(Res.drawable.ic_k_phone),
+                    onClick = { component.contactChange.open(ContactKind.Phone) }
+                )
+                KDivider()
+            }
             KMenuRow(
                 text = "Promijeni lozinku",
                 icon = vectorResource(Res.drawable.ic_k_lock),

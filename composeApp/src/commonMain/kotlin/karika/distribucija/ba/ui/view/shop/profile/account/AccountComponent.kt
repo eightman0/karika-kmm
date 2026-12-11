@@ -29,6 +29,14 @@ private val CONTACT_ATTRIBUTE_CODES = NOTIFICATION_ATTRIBUTE_CODES + setOf(
 class AccountComponent(componentContext: ComponentContext, stateHolder: KarikaStateHolder) :
     CommonComponent(componentContext, stateHolder) {
 
+    val contactChange = ContactChangeController(this, onPhoneChanged = {
+        stateHolder.customerSpecificHandler.getUserDetails { }
+    })
+
+    init {
+        contactChange.load()
+    }
+
     val deleteAccount = mutableStateOf(false)
     val changePassSheet = mutableStateOf(false)
     val editAddress = mutableStateOf<Pair<Address?, String>?>(null)

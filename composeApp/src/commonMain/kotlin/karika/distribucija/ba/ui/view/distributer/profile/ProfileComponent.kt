@@ -11,6 +11,7 @@ import karika.distribucija.ba.domain.model.RefType
 import karika.distribucija.ba.domain.model.ResultState
 import karika.distribucija.ba.ui.common.CommonComponent
 import karika.distribucija.ba.ui.common.state.KarikaStateHolder
+import karika.distribucija.ba.ui.view.shop.profile.account.ContactChangeController
 import karika.distribucija.ba.util.KarikaConstants
 import kotlinx.coroutines.launch
 
@@ -88,12 +89,21 @@ class ProfileComponent(componentContext: ComponentContext, stateHolder: KarikaSt
         )
 
     val changePassSheet = mutableStateOf(false)
+    val contactChange = ContactChangeController(
+        this,
+        initialPhone = { companyPhone.value },
+        onPhoneChanged = {
+            stateHolder.vendorSpecificHandler.getVendorDetails()
+            companyPhone.value = stateHolder.vendorSpecificHandler.vendorDetails.value.b2bVendorPhone ?: companyPhone.value
+        }
+    )
 
     val emailNotifications = mutableStateOf(true)
     val viberNotifications = mutableStateOf(true)
     val pushNotifications = mutableStateOf(true)
 
     init {
+        contactChange.load()
         loadNotificationPreferences()
     }
 
